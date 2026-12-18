@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Map your monthly income, spending and debts, and see how a debt rollup plays out with your own numbers.">
+<meta name="theme-color" content="#1E5AA8">
+<style>
+html{-webkit-text-size-adjust:100%}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>The Family Money Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one guided column. Sticky stepper and live totals on top, one step at a time, results as a printed-map style summary. */
+:root{
+  --bg:#F5F7FA; --surface:#FFFFFF; --surface2:#EEF2F7; --ink:#1B2433; --muted:#596476; --line:#D5DDE7; --field:#B9C5D3;
+  --accent:#1E5AA8; --accent-ink:#FFFFFF; --accent-soft:#E7F0FB; --warm:#B7791F;
+  --good:#1D7A4C; --warn:#B4540A; --chart-min:#8C96A5;
+  --font-head:"Space Grotesk","Helvetica Neue",Arial,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F141C; --surface:#171E29; --surface2:#1E2734; --ink:#E6EBF2; --muted:#A0ACBD; --line:#2A3443; --field:#3C4859;
+    --accent:#6FA8F0; --accent-ink:#0B1A2E; --accent-soft:#1A2C45; --warm:#E3A24A;
+    --good:#5CCB92; --warn:#F0A25C; --chart-min:#8E9AAB; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F141C; --surface:#171E29; --surface2:#1E2734; --ink:#E6EBF2; --muted:#A0ACBD; --line:#2A3443; --field:#3C4859;
+    --accent:#6FA8F0; --accent-ink:#0B1A2E; --accent-soft:#1A2C45; --warm:#E3A24A;
+    --good:#5CCB92; --warn:#F0A25C; --chart-min:#8E9AAB; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--font-body);-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+h1,h2,h3,h4{font-family:var(--font-head);line-height:1.2;margin:0;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:21;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{padding-block:10px 8px;display:grid;gap:8px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.brand b{font:700 18px var(--font-head);letter-spacing:-.01em}
+.brand span{font-size:12px;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps button{font:500 13px var(--font-body);color:var(--muted);background:transparent;border:0;border-bottom:3px solid var(--line);padding:6px 2px 7px;text-align:left;cursor:pointer;min-height:40px}
+.steps button b{display:block;font:600 11px var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.steps button.done{border-bottom-color:var(--accent-soft);color:var(--ink)}
+.steps button[aria-current="step"]{border-bottom-color:var(--accent);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:1 1 0;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.chip strong{display:block;font:600 15px var(--font-head);color:var(--ink);font-variant-numeric:tabular-nums}
+.chip.left strong.neg{color:var(--warn)}
+.chip.left strong.pos{color:var(--good)}
+main{padding-block:20px 8px}
+section[data-step]{display:grid;gap:16px}
+.lead h2{font-size:26px;letter-spacing:-.015em;margin-bottom:6px}
+.lead p{color:var(--muted);max-width:60ch}
+.card{background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,35,60,.05);border-radius:14px;padding:14px 14px 10px}
+.card h3{font-size:17px;margin-bottom:4px}
+.card .sub{font-size:13px;color:var(--muted);margin-bottom:8px}
+.colhead,.row{display:grid;grid-template-columns:minmax(0,1fr) 6rem 6rem;gap:8px;align-items:center}
+.colhead{font-size:12px;color:var(--muted);text-align:right;padding-bottom:4px}
+.colhead span:first-child{text-align:left}
+.row{padding:6px 0;border-top:1px solid var(--line)}
+.row label.nm{font-size:14px;line-height:1.3}
+.money,.pct{position:relative;display:block}
+.money::before{content:"$";position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.pct::after{content:"%";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+input[type=text],select{width:100%;height:42px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font:16px var(--font-body);font-variant-numeric:tabular-nums;padding:0 10px;text-align:right}
+.money input{padding-left:20px}
+.pct input{padding-right:22px}
+select{text-align:left;padding-right:6px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.grp{border-top:1px solid var(--line)}
+details.grp:first-of-type{border-top:0}
+details.grp>summary{display:flex;justify-content:space-between;gap:10px;align-items:center;list-style:none;cursor:pointer;padding:12px 0;font:600 15px var(--font-head);min-height:44px}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-right:8px;transition:transform .15s;flex:none}
+details.grp[open]>summary::before{transform:rotate(45deg)}
+details.grp>summary .gt{margin-left:auto;font:500 14px var(--font-body);color:var(--muted);font-variant-numeric:tabular-nums}
+details.grp .row:first-of-type{border-top:0}
+.debt{border-top:1px solid var(--line);padding:12px 0}
+.debt:first-of-type{border-top:0}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.dname{font:600 15px var(--font-head)}
+.tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);min-height:32px}
+.tog input{width:18px;height:18px;accent-color:var(--accent)}
+.ordf{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.ordf input{width:4rem;height:34px}
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dgrid label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field>label{font:600 14px var(--font-head)}
+.hint{font-size:13px;color:var(--muted)}
+.btn{font:600 15px var(--font-body);background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.btn.ghost{background:var(--surface);color:var(--accent);border-color:var(--field)}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost:hover{background:var(--accent-soft);filter:none}
+.btn.small{min-height:36px;font-size:13px;padding:0 12px}
+.nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nav .btn{flex:1 1 140px}
+.exnote{background:var(--accent-soft);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:6px 0 4px}
+.kv dt{color:var(--muted);font-size:14px}
+.kv dd{margin:0;text-align:right;font:600 15px var(--font-body);font-variant-numeric:tabular-nums}
+.kv dd.good{color:var(--good)} .kv dd.warn{color:var(--warn)}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}
+.col{border:1px solid var(--line);border-radius:12px;padding:12px}
+.col.hl{border-color:var(--accent);background:var(--accent-soft)}
+.col h4{font-size:14px;margin-bottom:6px}
+.col .big{font:700 24px var(--font-head);letter-spacing:-.01em;margin-bottom:2px}
+.col .date{font-size:13px;color:var(--muted);margin-bottom:8px}
+.col .kv{margin:0}
+.callout{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface2);font-size:14px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin-right:6px}
+.legend i.m{border-top:3px dashed var(--chart-min)}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font:11px var(--font-body)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .lm{fill:none;stroke:var(--chart-min);stroke-width:2.5;stroke-dasharray:6 5}
+.chart .lr{fill:none;stroke:var(--accent);stroke-width:3}
+.chart .pt{fill:var(--accent)}
+.order{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:0}
+.order li{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
+.order li:first-child{border-top:0}
+.order .n{font:700 14px var(--font-head);color:var(--accent)}
+.order .d{font-size:14px}
+.order .d small{display:block;color:var(--muted);font-size:12px}
+.order .w{font:600 14px var(--font-body);text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:8px 10px;resize:vertical;word-break:break-all}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 6px}
+.status{font-size:13px;color:var(--muted);min-height:1.4em}
+.status.err{color:var(--warn)}
+.cta{background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:16px}
+.cta h3{font-size:18px;margin-bottom:6px}
+.cta p{font-size:14px;margin-bottom:12px;opacity:.95}
+.cta .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
+.foot{padding-block:8px 36px;display:grid;gap:8px}
+.byline{font:600 14px var(--font-head)}
+.fine{font-size:12px;color:var(--muted);line-height:1.5;max-width:70ch}
+.empty{color:var(--muted);font-size:14px;padding:6px 0 10px}
+@media (max-width:420px){
+  .colhead,.row{grid-template-columns:minmax(0,1fr) 5.6rem 5.6rem;gap:6px}
+  .lead h2{font-size:23px}
+  .steps button{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><b>The Family Money Map</b><span>Jason Melton</span></div>
+    <nav class="steps" id="steps" aria-label="Steps"></nav>
+    <div class="chips" id="chips" hidden>
+      <div class="chip"><span>Money in</span><strong id="cIn">$0</strong></div>
+      <div class="chip"><span>Money out</span><strong id="cOut">$0</strong></div>
+      <div class="chip left"><span id="cLeftL">Left over</span><strong id="cLeft">$0</strong></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="exnote" id="exnote" hidden><span>Example numbers are loaded. Start over to enter your own.</span><button class="btn ghost small" type="button" data-act="reset">Start over</button></div>
+
+  <section data-step="0" id="s0">
+    <div class="lead">
+      <h2>Start with what comes in</h2>
+      <p>Enter monthly amounts, after taxes. Leave a line blank if it doesn't apply. What you type stays on this device. Nothing is sent anywhere unless you copy a plan code at the end and share it yourself.</p>
+    </div>
+    <div class="card">
+      <h3>Monthly income</h3>
+      <p class="sub">Use averages for anything that changes month to month.</p>
+      <div class="colhead"><span></span><span>You</span><span>Spouse</span></div>
+      <div id="incRows"></div>
+      <dl class="kv"><dt>Money in each month</dt><dd id="incTotal">$0</dd></dl>
+    </div>
+    <div class="nav">
+      <button class="btn ghost" type="button" data-act="example">Try example numbers</button>
+      <button class="btn" type="button" data-go="1">Next: Spending</button>
+    </div>
+  </section>
+
+  <section data-step="1" id="s1" hidden>
+    <div class="lead">
+      <h2>Where the month goes</h2>
+      <p>Enter what you spend now in the first box. To try a lower number on a line, put it in the second box. Leave out payments you'll enter as debts in the next step so they aren't counted twice.</p>
+    </div>
+    <div class="card">
+      <div class="colhead"><span></span><span>Now</span><span>Try</span></div>
+      <div id="expGroups"></div>
+      <dl class="kv"><dt>Spending now</dt><dd id="expTotal">$0</dd><dt id="cutL" hidden>Lower numbers you entered</dt><dd id="cutV" hidden>$0</dd></dl>
+    </div>
+    <div class="nav">
+      <button class="btn ghost" type="button" data-go="-1">Back</button>
+      <button class="btn" type="button" data-go="1">Next: Debts</button>
+    </div>
+  </section>
+
+  <section data-step="2" id="s2" hidden>
+    <div class="lead">
+      <h2>What you owe</h2>
+      <p>Enter the balance, the monthly payment and the interest rate for each. Home debts start switched off so a long payoff doesn't dominate the picture. Switch them on if you want them in the plan.</p>
+    </div>
+    <div class="card">
+      <div id="debtRows"></div>
+      <button class="btn ghost small" type="button" id="moreDebts">Add another</button>
+    </div>
+    <div class="card">
+      <h3>Rollup settings</h3>
+      <p class="sub">When one debt is paid off, its payment moves to the next one, so the same total goes toward debt each month.</p>
+      <div class="field">
+        <label for="f-extra">Extra amount toward debt each month</label>
+        <span class="money"><input type="text" inputmode="decimal" autocomplete="off" id="f-extra" data-f="extra" placeholder="0" aria-label="Extra amount toward debt each month"></span>
+        <p class="hint" id="extraHint"></p>
+        <div><button class="btn ghost small" type="button" id="useLeft" hidden></button></div>
+      </div>
+      <div class="field">
+        <label for="f-mode">Order of payoff</label>
+        <select id="f-mode" data-f="mode" aria-label="Order of payoff">
+          <option value="listed">The order listed above</option>
+          <option value="rate">Highest interest rate first</option>
+          <option value="balance">Smallest balance first</option>
+          <option value="own">My own order</option>
+        </select>
+        <p class="hint">Each choice pays debts off in a different sequence. The map shows what your numbers do under the one you pick. It is not a recommendation.</p>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn ghost" type="button" data-go="-1">Back</button>
+      <button class="btn" type="button" data-go="1">See my map</button>
+    </div>
+  </section>
+
+  <section data-step="3" id="s3" hidden>
+    <div class="lead">
+      <h2>Your map</h2>
+      <p>Here is what your numbers show, using the choices you made.</p>
+    </div>
+    <div id="results" style="display:grid;gap:16px"></div>
+    <div class="card">
+      <h3>Take your map with you</h3>
+      <p class="sub">This code holds your numbers only. It has no name, email or account details, and nothing is stored anywhere but your device until you share it.</p>
+      <textarea id="codeBox" readonly aria-label="Your plan code"></textarea>
+      <div class="actions">
+        <button class="btn small" type="button" id="copyCode">Copy code</button>
+        <button class="btn ghost small" type="button" data-act="reset" id="resetBtn">Start over</button>
+      </div>
+      <p class="status" id="copyStatus" role="status" aria-live="polite"></p>
+      <p class="hint">To go over your map together, paste the code in a reply to the email you got, or in the notes when you book a time.</p>
+    </div>
+    <div class="card">
+      <h3>Open a plan code</h3>
+      <p class="sub">Paste a code to bring a saved map back.</p>
+      <textarea id="loadBox" aria-label="Paste a plan code"></textarea>
+      <div class="actions"><button class="btn ghost small" type="button" id="loadCode">Open code</button></div>
+      <p class="status" id="loadStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="cta">
+      <h3>Want to walk through it together?</h3>
+      <p>I offer a Financial Needs Analysis at no cost. It's a conversation about your numbers, with no obligation.</p>
+      <a class="btn" href="https://calendar.app.google/mF3QUDeCpZX1uRFo8" target="_blank" rel="noopener">Pick a time</a>
+    </div>
+    <div class="nav"><button class="btn ghost" type="button" data-go="-1">Back to debts</button></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p class="byline">Jason Melton, Licensed Financial Professional</p>
+  <p class="fine">For illustration only. Results are calculated from the numbers you enter and assume your balances, rates and payments stay the same. They are not financial, tax or legal advice, a recommendation, or a prediction of what will happen. What you type is kept on your own device.</p>
+</footer>
+
+<script>
+(function(){
+'use strict';
+/*ENGINE_START*/
+var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var MAXM=600;
+var MODES=['listed','rate','balance','own'];
+var INC_ROWS=['Take-home pay (after taxes)','Bonus or commission (monthly average)','Rental income','Interest and dividends','Child support or alimony received','Pension or annuity income','Tax refund (spread over 12 months)','Other income'];
+var EXP_GROUPS=[
+ {n:'Housing',l:['Rent','Renters or homeowners insurance','Property taxes','HOA or other housing','Storage']},
+ {n:'Utilities',l:['Cable or streaming TV','Electric','Gas','Internet','Home phone','Cell phone','Trash and water','Other utilities']},
+ {n:'Getting around',l:['Fuel','Auto insurance','Lease payment','Parking and tolls','Public transit','Service and repairs','Other auto']},
+ {n:'Food',l:['Groceries','Coffee and breakfast','Work lunches','Dining out']},
+ {n:'Household',l:['Child care','Cleaning services','Clothing and dry cleaning','Education','Gifts','Landscape services','Personal care','Pet care and food','Sports lessons','Other household']},
+ {n:'Health and protection',l:['Health insurance','Co-pays and pharmacy','Disability insurance','Long-term care insurance','Life insurance','Other insurance']},
+ {n:'Life and giving',l:['Subscriptions and memberships','Health club','Tithe and charity','Entertainment','Hobbies and sports','Travel and vacations']},
+ {n:'Other',l:['Contributions to long-term accounts','Alimony or child support paid','Anything else']}
+];
+var EXP_LINES=[]; var GRP_OF=[];
+EXP_GROUPS.forEach(function(g,gi){g.l.forEach(function(x){EXP_LINES.push(x);GRP_OF.push(gi);});});
+var DEBT_LABELS=['Home (primary)','Home (second or credit line)','Rental property','Credit card 1','Credit card 2','Student','Auto 1','Auto 2','Auto 3','Other 1','Other 2'];
+
+function sum(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return s;}
+function num(v){if(v==null)return 0;var n=parseFloat(String(v).replace(/[$,\s]/g,''));return (isFinite(n)&&n>0)?n:0;}
+function blank(v){return v==null||String(v).trim()==='';}
+
+function order(list,mode){
+  var a=list.slice();
+  a.sort(function(x,y){
+    if(mode==='rate'){if(y.rate!==x.rate)return y.rate-x.rate;if(x.bal!==y.bal)return x.bal-y.bal;return x.i-y.i;}
+    if(mode==='balance'){if(x.bal!==y.bal)return x.bal-y.bal;if(y.rate!==x.rate)return y.rate-x.rate;return x.i-y.i;}
+    if(mode==='own'){var ox=x.ord>0?x.ord:1e9,oy=y.ord>0?y.ord:1e9;if(ox!==oy)return ox-oy;return x.i-y.i;}
+    return x.i-y.i;
+  });
+  return a;
+}
+function runMin(list){
+  var bals=list.map(function(d){return d.bal;}),done=list.map(function(){return -1;});
+  var trace=[sum(bals)],interest=0,paid=0;
+  for(var m=1;m<=MAXM;m++){
+    var any=false;
+    for(var k=0;k<list.length;k++){
+      if(bals[k]<=0.005)continue;
+      var it=bals[k]*list[k].rate/1200;bals[k]+=it;interest+=it;
+      var p=Math.min(list[k].pay,bals[k]);bals[k]-=p;paid+=p;
+      if(bals[k]<=0.005){bals[k]=0;done[k]=m;}else any=true;
+    }
+    trace.push(sum(bals));
+    if(!any)return {months:m,interest:interest,paid:paid,trace:trace,done:done,stuck:false,monthly:sum(list.map(function(d){return d.pay;}))};
+  }
+  return {months:Infinity,interest:interest,paid:paid,trace:trace,done:done,stuck:true,monthly:sum(list.map(function(d){return d.pay;}))};
+}
+function runRoll(list,extra,mode){
+  var ord=order(list,mode);
+  var bals=ord.map(function(d){return d.bal;}),done=ord.map(function(){return -1;});
+  var budget=sum(ord.map(function(d){return d.pay;}))+extra;
+  var trace=[sum(bals)],interest=0,paid=0;
+  for(var m=1;m<=MAXM;m++){
+    var k,it,p,avail=budget,any=false;
+    for(k=0;k<ord.length;k++){if(bals[k]>0.005){it=bals[k]*ord[k].rate/1200;bals[k]+=it;interest+=it;}}
+    for(k=0;k<ord.length;k++){if(bals[k]>0.005){p=Math.min(ord[k].pay,bals[k]);bals[k]-=p;avail-=p;paid+=p;}}
+    for(k=0;k<ord.length;k++){if(bals[k]>0.005&&avail>0){p=Math.min(avail,bals[k]);bals[k]-=p;avail-=p;paid+=p;}}
+    for(k=0;k<ord.length;k++){
+      if(bals[k]<=0.005){if(done[k]<0)done[k]=m;bals[k]=0;}else any=true;
+    }
+    trace.push(sum(bals));
+    if(!any)return {months:m,interest:interest,paid:paid,trace:trace,done:done,ord:ord,stuck:false,monthly:budget};
+  }
+  return {months:Infinity,interest:interest,paid:paid,trace:trace,done:done,ord:ord,stuck:true,monthly:budget};
+}
+function compute(S){
+  var inc=0,r,c,i;
+  for(r=0;r<S.inc.length;r++)for(c=0;c<2;c++)inc+=num(S.inc[r][c]);
+  var cur=0,saved=0,groups=[];
+  for(i=0;i<EXP_GROUPS.length;i++)groups.push(0);
+  for(i=0;i<EXP_LINES.length;i++){
+    var v=num(S.cur[i]);cur+=v;groups[GRP_OF[i]]+=v;
+    if(!blank(S.red[i]))saved+=v-num(S.red[i]);
+  }
+  var dmin=0,list=[];
+  S.debts.forEach(function(d,k){
+    dmin+=num(d.pay);
+    if(d.inc&&num(d.bal)>0)list.push({i:k,bal:num(d.bal),pay:num(d.pay),rate:num(d.rate),ord:num(d.ord)});
+  });
+  var extra=num(S.extra);
+  var out={inc:inc,cur:cur,saved:saved,groups:groups,dmin:dmin,left:inc-cur-dmin,list:list,extra:extra,min:null,roll:null};
+  if(list.length){out.min=runMin(list);out.roll=runRoll(list,extra,S.mode);}
+  return out;
+}
+function chk(p){var h=0;for(var i=0;i<p.length;i++)h=(h*31+p.charCodeAt(i))%1000003;return h.toString(36);}
+function b64u(s){return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function unb64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return atob(s);}
+function n2(v){var n=Math.round(num(v)*100)/100;return n===0?'':String(n);}
+function blankState(){
+  var s={inc:[],cur:[],red:[],debts:[],extra:'',mode:'listed',ex:false};
+  for(var r=0;r<INC_ROWS.length;r++)s.inc.push(['','']);
+  for(var i=0;i<EXP_LINES.length;i++){s.cur.push('');s.red.push('');}
+  for(var d=0;d<DEBT_LABELS.length;d++)s.debts.push({bal:'',pay:'',rate:'',inc:d>2,ord:''});
+  return s;
+}
+function encode(S){
+  var mi=MODES.indexOf(S.mode);if(mi<0)mi=0;
+  var t=['1',String(mi),n2(S.extra)],r,c,i,d;
+  for(r=0;r<INC_ROWS.length;r++)for(c=0;c<2;c++)t.push(n2(S.inc[r][c]));
+  for(i=0;i<EXP_LINES.length;i++){t.push(n2(S.cur[i]));t.push(blank(S.red[i])?'':String(Math.round(num(S.red[i])*100)/100));}
+  for(d=0;d<DEBT_LABELS.length;d++){var x=S.debts[d];t.push(n2(x.bal),n2(x.pay),n2(x.rate),x.inc?'1':'0',n2(x.ord));}
+  var p=t.join(',');
+  return 'FMM1-'+b64u(p+'|'+chk(p));
+}
+function decode(str){
+  try{
+    var s=String(str||'').replace(/\s+/g,'');
+    if(s.indexOf('FMM1-')!==0)return {ok:false,msg:'That doesn’t look like a plan code. It should start with FMM1-.'};
+    var raw=unb64u(s.slice(5));
+    var cut=raw.lastIndexOf('|');
+    if(cut<0)return {ok:false,msg:'This code looks cut off. Copy it again from the start.'};
+    var p=raw.slice(0,cut);
+    if(chk(p)!==raw.slice(cut+1))return {ok:false,msg:'This code looks cut off or changed. Copy it again from the start.'};
+    var t=p.split(',');
+    var need=3+2*INC_ROWS.length+2*EXP_LINES.length+5*DEBT_LABELS.length;
+    if(t[0]!=='1'||t.length!==need)return {ok:false,msg:'This code is from a different version of the map.'};
+    var S=blankState(),k=1,mi=parseInt(t[k++],10);
+    S.mode=MODES[mi]||'listed';S.extra=t[k++];
+    var r,c,i,d;
+    for(r=0;r<INC_ROWS.length;r++)for(c=0;c<2;c++)S.inc[r][c]=t[k++];
+    for(i=0;i<EXP_LINES.length;i++){S.cur[i]=t[k++];S.red[i]=t[k++];}
+    for(d=0;d<DEBT_LABELS.length;d++){S.debts[d]={bal:t[k++],pay:t[k++],rate:t[k++],inc:t[k++]==='1',ord:t[k++]};}
+    return {ok:true,S:S};
+  }catch(e){return {ok:false,msg:'That code couldn’t be read. Copy it again from the start.'};}
+}
+function money(n,cents){
+  var neg=n<0&&Math.abs(n)>=0.5;
+  var s=Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0});
+  return (neg?'-$':'$')+s;
+}
+function dur(m){
+  if(!isFinite(m))return 'Not at these payments';
+  var y=Math.floor(m/12),r=m%12,p=[];
+  if(y)p.push(y+(y===1?' yr':' yrs'));
+  if(r)p.push(r+(r===1?' mo':' mos'));
+  return p.length?p.join(' '):'0 mos';
+}
+function dateAfter(m){
+  if(!isFinite(m))return '';
+  var d=new Date(),mm=d.getMonth()+m,y=d.getFullYear()+Math.floor(mm/12);
+  return MONTHS[((mm%12)+12)%12]+' '+y;
+}
+function niceNum(x){var e=Math.pow(10,Math.floor(Math.log(x)/Math.LN10)),f=x/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e;}
+function kfmt(v){
+  if(v>=1e6)return '$'+(Math.round(v/1e5)/10)+'M';
+  if(v>=1000)return '$'+(Math.round(v/100)/10)+'k';
+  return '$'+Math.round(v);
+}
+/*ENGINE_END*/
+
+var $=function(id){return document.getElementById(id);};
+var S=blankState(),step=0,KEY='fmm.v1';
+var EX_INC=[[3900,1900]];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+/* ---------- state access by field path ---------- */
+function getF(f){
+  var p=f.split(':');
+  switch(p[0]){
+    case 'inc':return S.inc[+p[1]][+p[2]];
+    case 'cur':return S.cur[+p[1]];
+    case 'red':return S.red[+p[1]];
+    case 'debt':return S.debts[+p[1]][p[2]];
+    case 'extra':return S.extra;
+    case 'mode':return S.mode;
+  }
+}
+function setF(f,v){
+  var p=f.split(':');
+  switch(p[0]){
+    case 'inc':S.inc[+p[1]][+p[2]]=v;break;
+    case 'cur':S.cur[+p[1]]=v;break;
+    case 'red':S.red[+p[1]]=v;break;
+    case 'debt':S.debts[+p[1]][p[2]]=v;break;
+    case 'extra':S.extra=v;break;
+    case 'mode':S.mode=v;break;
+  }
+}
+function show(v,f){
+  if(blank(v))return '';
+  var n=num(v);
+  return n.toLocaleString('en-US',{maximumFractionDigits:f&&f.indexOf(':rate')>0?3:2});
+}
+
+/* ---------- build the form ---------- */
+function mIn(f,label){
+  return '<span class="money"><input type="text" inputmode="decimal" autocomplete="off" id="f-'+f.replace(/:/g,'-')+'" data-f="'+f+'" aria-label="'+esc(label)+'" placeholder="0"></span>';
+}
+function build(){
+  var h='',r,i,d;
+  for(r=0;r<INC_ROWS.length;r++){
+    h+='<div class="row"><label class="nm" for="f-inc-'+r+'-0">'+esc(INC_ROWS[r])+'</label>'+mIn('inc:'+r+':0',INC_ROWS[r]+', you')+mIn('inc:'+r+':1',INC_ROWS[r]+', spouse')+'</div>';
+  }
+  $('incRows').innerHTML=h;
+  h='';
+  EXP_GROUPS.forEach(function(g,gi){
+    h+='<details class="grp"'+(gi===0?' open':'')+'><summary>'+esc(g.n)+'<span class="gt" data-g="'+gi+'">$0</span></summary>';
+    EXP_LINES.forEach(function(name,li){
+      if(GRP_OF[li]!==gi)return;
+      h+='<div class="row"><label class="nm" for="f-cur-'+li+'">'+esc(name)+'</label>'+mIn('cur:'+li,name+', now')+mIn('red:'+li,name+', lower number to try')+'</div>';
+    });
+    h+='</details>';
+  });
+  $('expGroups').innerHTML=h;
+  h='';
+  for(d=0;d<DEBT_LABELS.length;d++){
+    var nm=DEBT_LABELS[d];
+    h+='<div class="debt" data-d="'+d+'"'+(d>8?' hidden':'')+'><div class="dhead"><span class="dname">'+esc(nm)+'</span>'
+      +'<span class="ordf" data-ord hidden><label for="f-debt-'+d+'-ord">Order</label><input type="text" inputmode="numeric" autocomplete="off" id="f-debt-'+d+'-ord" data-f="debt:'+d+':ord" aria-label="'+esc(nm)+' payoff order"></span>'
+      +'<label class="tog"><input type="checkbox" id="f-debt-'+d+'-inc" data-f="debt:'+d+':inc" aria-label="'+esc(nm)+' in the plan"> In the plan</label></div>'
+      +'<div class="dgrid">'
+      +'<label>Owed'+mIn('debt:'+d+':bal',nm+', amount owed')+'</label>'
+      +'<label>Monthly payment'+mIn('debt:'+d+':pay',nm+', monthly payment')+'</label>'
+      +'<label>Interest rate<span class="pct"><input type="text" inputmode="decimal" autocomplete="off" id="f-debt-'+d+'-rate" data-f="debt:'+d+':rate" aria-label="'+esc(nm)+' interest rate" placeholder="0"></span></label>'
+      +'</div></div>';
+  }
+  $('debtRows').innerHTML=h;
+  var st='';
+  ['Income','Spending','Debts','Your map'].forEach(function(n,i){
+    st+='<button type="button" data-go-to="'+i+'"><b>Step '+(i+1)+'</b>'+n+'</button>';
+  });
+  $('steps').innerHTML=st;
+}
+function fill(){
+  document.querySelectorAll('[data-f]').forEach(function(el){
+    var f=el.getAttribute('data-f'),v=getF(f);
+    if(el.type==='checkbox')el.checked=!!v;
+    else if(el.tagName==='SELECT')el.value=v;
+    else el.value=show(v,f);
+  });
+  if(S.debts[9].bal!==''||S.debts[10].bal!==''||S.debts[9].pay!==''||S.debts[10].pay!=='')revealMore();
+}
+function revealMore(){
+  document.querySelectorAll('.debt[hidden]').forEach(function(e){e.hidden=false;});
+  $('moreDebts').hidden=true;
+}
+
+/* ---------- live totals ---------- */
+function live(){
+  var c=compute(S);
+  $('cIn').textContent=money(c.inc);
+  $('cOut').textContent=money(c.cur+c.dmin);
+  var le=$('cLeft');le.textContent=money(Math.abs(c.left)<0.5?0:c.left);
+  le.className=c.left<-0.5?'neg':(c.left>0.5?'pos':'');
+  $('cLeftL').textContent=c.left<-0.5?'Short each month':'Left over';
+  $('incTotal').textContent=money(c.inc);
+  $('expTotal').textContent=money(c.cur);
+  document.querySelectorAll('[data-g]').forEach(function(e){e.textContent=money(c.groups[+e.getAttribute('data-g')]);});
+  var hasCut=c.saved>0.5;
+  $('cutL').hidden=$('cutV').hidden=!hasCut;
+  $('cutV').textContent=money(c.saved)+' a month';
+  var hint,ul=$('useLeft'),avail=Math.floor(c.left+(hasCut?c.saved:0));
+  if(c.left<-0.5&&!(hasCut&&c.left+c.saved>0.5)){
+    hint='Your numbers show spending and minimum payments '+money(-c.left)+' above what comes in.';
+  }else if(c.left<0.5&&!hasCut){
+    hint='Your numbers show nothing left over after spending and minimum payments.';
+  }else{
+    hint='Your numbers show '+money(Math.max(0,c.left))+' left over each month after spending and minimum payments.'+(hasCut?' The lower numbers you entered add '+money(c.saved)+'.':'');
+  }
+  $('extraHint').textContent=hint;
+  if(avail>0&&String(Math.round(num(S.extra)))!==String(avail)){ul.hidden=false;ul.textContent='Use '+money(avail);ul.setAttribute('data-amt',String(avail));}
+  else ul.hidden=true;
+  document.querySelectorAll('[data-ord]').forEach(function(e){e.hidden=S.mode!=='own';});
+}
+
+/* ---------- results ---------- */
+function kv(a,b,cls){return '<dt>'+a+'</dt><dd'+(cls?' class="'+cls+'"':'')+'>'+b+'</dd>';}
+function chartSVG(a,b){
+  var H=0;[a,b].forEach(function(r){if(isFinite(r.months))H=Math.max(H,r.months);});
+  if(!H)H=Math.min(120,Math.max(a.trace.length,b.trace.length)-1);
+  H=Math.max(H,12);
+  var maxV=Math.max(a.trace[0],b.trace[0]);
+  var step=niceNum(maxV/4),top=Math.ceil(maxV/step)*step;
+  var W=640,HT=280,L=58,R=14,T=12,B=32,pw=W-L-R,ph=HT-T-B;
+  function X(m){return L+pw*m/H;}
+  function Y(v){return T+ph*(1-v/top);}
+  function path(r){
+    var d='',n=Math.min(H,r.trace.length-1);
+    for(var m=0;m<=n;m++)d+=(m?'L':'M')+X(m).toFixed(1)+' '+Y(r.trace[m]).toFixed(1);
+    return d;
+  }
+  var s='<svg class="chart" viewBox="0 0 '+W+' '+HT+'" role="img" aria-label="Total owed over time, minimum payments only compared with the rollup plan">';
+  for(var v=0;v<=top+0.001;v+=step){
+    s+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/>';
+    s+='<text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+kfmt(v)+'</text>';
+  }
+  var xs=H<=24?6:(H<=60?12:12*Math.ceil(H/12/5));
+  for(var m=0;m<=H;m+=xs){
+    s+='<text x="'+X(m).toFixed(1)+'" y="'+(HT-10)+'" text-anchor="'+(m===0?'start':'middle')+'">'+(m%12===0?(m/12)+' yr':m+' mo')+'</text>';
+  }
+  s+='<path class="lm" d="'+path(a)+'"/><path class="lr" d="'+path(b)+'"/>';
+  if(isFinite(b.months))s+='<circle class="pt" cx="'+X(b.months).toFixed(1)+'" cy="'+Y(0).toFixed(1)+'" r="4.5"/>';
+  return s+'</svg>';
+}
+function renderResults(){
+  var c=compute(S),h='';
+  h+='<div class="card"><h3>Your month</h3><dl class="kv">'
+    +kv('Money in',money(c.inc))+kv('Spending now',money(c.cur))+kv('Minimum debt payments',money(c.dmin))
+    +kv(c.left<-0.5?'Short each month':'Left over each month',money(Math.abs(c.left)),c.left<-0.5?'warn':'good');
+  if(c.saved>0.5)h+=kv('Lower numbers you entered',money(c.saved)+' a month')+kv('Left over with those',money(c.left+c.saved));
+  h+='</dl></div>';
+  if(!c.list.length){
+    h+='<div class="card"><h3>Debt payoff</h3><p class="empty">Add at least one debt with an amount owed on the Debts step, and switch it on for the plan, to see a payoff map.</p></div>';
+  }else{
+    var a=c.min,b=c.roll;
+    h+='<div class="card"><h3>Debt payoff</h3><p class="sub">Two ways your numbers could play out, using the debts you switched on.</p><div class="cmp">';
+    h+='<div class="col"><h4>Minimum payments only</h4>'
+      +'<div class="big">'+esc(dur(a.months))+'</div><div class="date">'+(isFinite(a.months)?'Debt-free around '+dateAfter(a.months):'Payments don’t cover the interest')+'</div>'
+      +'<dl class="kv">'+kv('Paid each month',money(a.monthly))+(isFinite(a.months)?kv('Interest',money(a.interest))+kv('Total paid',money(a.paid)):'')+'</dl></div>';
+    h+='<div class="col hl"><h4>Rollup plan</h4>'
+      +'<div class="big">'+esc(dur(b.months))+'</div><div class="date">'+(isFinite(b.months)?'Debt-free around '+dateAfter(b.months):'Payments don’t cover the interest')+'</div>'
+      +'<dl class="kv">'+kv('Paid each month',money(b.monthly))+(isFinite(b.months)?kv('Interest',money(b.interest))+kv('Total paid',money(b.paid)):'')+'</dl></div></div>';
+    if(isFinite(a.months)&&isFinite(b.months)){
+      var dm=a.months-b.months,di=a.interest-b.interest;
+      h+='<p class="callout">In this illustration the rollup plan finishes '+(dm>0?esc(dur(dm))+' sooner':'in the same time')+' and pays '+(di>0.5?money(di)+' less in interest':'about the same interest')+'.</p>';
+    }else if(!isFinite(a.months)&&isFinite(b.months)){
+      h+='<p class="callout">At the minimum payments, at least one debt doesn’t shrink because a month of interest is as large as the payment. The rollup plan does reach zero with the amounts you entered.</p>';
+    }else if(!isFinite(b.months)){
+      h+='<p class="callout">With the amounts entered, the payments don’t cover a month of interest on every debt in the plan. Check the payments and rates on the Debts step.</p>';
+    }
+    h+='</div>';
+    h+='<div class="card"><h3>Total owed over time</h3><div class="legend"><span><i class="m"></i>Minimum payments only</span><span><i></i>Rollup plan</span></div>'+chartSVG(a,b)+'</div>';
+    h+='<div class="card"><h3>Order of payoff</h3><p class="sub">'+({listed:'In the order listed',rate:'Highest interest rate first',balance:'Smallest balance first',own:'Your own order'}[S.mode])+'</p><ul class="order">';
+    b.ord.forEach(function(d,k){
+      var dn=b.done[k];
+      h+='<li><span class="n">'+(k+1)+'</span><span class="d">'+esc(DEBT_LABELS[d.i])+'<small>'+money(d.bal)+' owed at '+(Math.round(d.rate*100)/100)+'%</small></span><span class="w">'+(dn>0?dateAfter(dn):'Not paid off')+'</span></li>';
+    });
+    h+='</ul></div>';
+  }
+  $('results').innerHTML=h;
+  $('codeBox').value=encode(S);
+}
+
+/* ---------- navigation ---------- */
+function go(n){
+  step=Math.max(0,Math.min(3,n));
+  for(var i=0;i<4;i++)$('s'+i).hidden=i!==step;
+  document.querySelectorAll('#steps button').forEach(function(b,i){
+    b.className=i<step?'done':'';
+    if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+  });
+  $('chips').hidden=step===0;
+  live();
+  if(step===3)renderResults();
+  try{window.scrollTo(0,0);}catch(e){}
+}
+
+/* ---------- save on this device ---------- */
+var saveT=null;
+function queueSave(){
+  clearTimeout(saveT);
+  saveT=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},400);
+}
+function restore(){
+  try{
+    var raw=localStorage.getItem(KEY);if(!raw)return;
+    var o=JSON.parse(raw),b=blankState();
+    if(o&&o.inc&&o.inc.length===b.inc.length&&o.cur&&o.cur.length===b.cur.length&&o.debts&&o.debts.length===b.debts.length&&o.red&&o.red.length===b.red.length)S=o;
+  }catch(e){}
+}
+function setExample(){
+  S=blankState();S.ex=true;
+  S.inc[0]=[3900,1900];
+  var set=function(n,c,r){var i=EXP_LINES.indexOf(n);S.cur[i]=c;if(r!=null)S.red[i]=r;};
+  set('Rent',1650);set('Renters or homeowners insurance',18);set('Electric',120);set('Internet',65);set('Cell phone',140);
+  set('Fuel',210);set('Auto insurance',165);set('Groceries',620);set('Dining out',240,160);
+  set('Subscriptions and memberships',58,30);set('Entertainment',90,60);set('Tithe and charity',200);set('Health insurance',310);
+  var D=function(i,bal,pay,rate){S.debts[i].bal=bal;S.debts[i].pay=pay;S.debts[i].rate=rate;};
+  D(3,6400,160,22.9);D(4,2100,65,19.9);D(5,18500,210,5.5);D(6,11200,345,6.9);
+  S.extra=250;S.mode='listed';
+}
+function afterReplace(){fill();$('exnote').hidden=!S.ex;live();queueSave();}
+
+/* ---------- events ---------- */
+var root=document.body;
+root.addEventListener('input',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-f');
+  if(!f||t.type==='checkbox'||t.tagName==='SELECT')return;
+  setF(f,t.value);live();queueSave();
+});
+root.addEventListener('focusout',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-f');
+  if(!f||t.type==='checkbox'||t.tagName==='SELECT')return;
+  if(!blank(t.value)){setF(f,String(num(t.value)));t.value=show(getF(f),f);}else setF(f,'');
+  live();queueSave();
+});
+root.addEventListener('change',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-f');
+  if(!f)return;
+  if(t.type==='checkbox')setF(f,t.checked);
+  else if(t.tagName==='SELECT')setF(f,t.value);
+  else return;
+  live();queueSave();
+});
+var resetArmed=false,resetT=null;
+root.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button,a');if(!b)return;
+  if(b.hasAttribute('data-go')){go(step+parseInt(b.getAttribute('data-go'),10));return;}
+  if(b.hasAttribute('data-go-to')){go(parseInt(b.getAttribute('data-go-to'),10));return;}
+  var act=b.getAttribute('data-act');
+  if(act==='example'){setExample();afterReplace();go(1);return;}
+  if(act==='reset'){
+    if(!resetArmed){
+      resetArmed=true;var old=b.textContent;b.textContent='Tap again to clear';
+      clearTimeout(resetT);resetT=setTimeout(function(){resetArmed=false;document.querySelectorAll('[data-act="reset"]').forEach(function(x){x.textContent='Start over';});},4000);
+      return;
+    }
+    resetArmed=false;S=blankState();afterReplace();
+    document.querySelectorAll('[data-act="reset"]').forEach(function(x){x.textContent='Start over';});
+    go(0);return;
+  }
+  if(b.id==='moreDebts'){revealMore();return;}
+  if(b.id==='useLeft'){S.extra=b.getAttribute('data-amt');fill();live();queueSave();return;}
+  if(b.id==='copyCode'){copyCode();return;}
+  if(b.id==='loadCode'){
+    var res=decode($('loadBox').value),st=$('loadStatus');
+    if(!res.ok){st.textContent=res.msg;st.className='status err';return;}
+    S=res.S;S.ex=false;afterReplace();st.textContent='';st.className='status';$('loadBox').value='';go(3);return;
+  }
+});
+function copyCode(){
+  var ta=$('codeBox'),st=$('copyStatus'),t=ta.value;
+  var fb=function(){
+    ta.focus();ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    st.textContent=ok?'Copied.':'Code selected. Use your device’s copy option.';
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){st.textContent='Copied.';},fb);
+  }else fb();
+}
+
+/* ---------- start ---------- */
+build();restore();fill();$('exnote').hidden=!S.ex;go(0);
+})();
+</script>
+
+</body>
+</html>
