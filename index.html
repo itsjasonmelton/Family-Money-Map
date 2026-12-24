@@ -153,6 +153,26 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .lead .actions{margin-top:12px}
+.wf{display:grid;gap:12px}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wf label.fl{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.wf input[type=text]{text-align:left}
+.wf h3{font-size:16px;margin:4px 0 0}
+.masked{-webkit-text-security:disc;text-security:disc;letter-spacing:.08em}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--field);border-radius:10px;overflow:hidden}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 10px;font:600 14px var(--font-body);cursor:pointer;text-align:center;background:var(--surface);color:var(--ink)}
+.seg label+label{border-left:1px solid var(--field)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-4px}
+.sharedby{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.agentbar{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:8px 12px;display:grid;gap:6px;margin-bottom:16px}
+.agentbar .ab-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.agentbar .ab-who{font-size:14px}
+.agentbar input{text-align:left;font-size:13px;height:38px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:32px}
+@media (max-width:560px){.wgrid,.wgrid.two{grid-template-columns:1fr}}
 .print-only{display:none}
 @media print{
   @page{size:letter;margin:0.5in}
@@ -201,7 +221,7 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
 
 <header class="top">
   <div class="wrap">
-    <div class="brand"><b>The Family Money Map</b><span>Jason Melton</span></div>
+    <div class="brand"><b id="brandTitle">The Family Money Map</b><span id="brandBy">Jason Melton</span></div>
     <nav class="steps" id="steps" aria-label="Steps"></nav>
     <div class="chips" id="chips" hidden>
       <div class="chip"><span>Money in</span><strong id="cIn">$0</strong></div>
@@ -212,6 +232,39 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
 </header>
 
 <main class="wrap">
+  <div class="agentbar" id="agentbar" hidden>
+    <div class="ab-row"><span class="ab-who" id="agentWho"></span><button class="btn ghost small" type="button" data-act="who">Change</button></div>
+    <div class="ab-row" style="justify-content:flex-start"><button class="btn small" type="button" id="copyLink">Copy my client link</button><span class="status" id="linkStatus" role="status" aria-live="polite"></span></div>
+    <input type="text" id="clientLink" readonly aria-label="Your client link" hidden>
+  </div>
+
+  <section id="sw" hidden>
+    <div class="lead">
+      <h2>Welcome to the Family Money Map</h2>
+      <p>See where your month goes, what you owe, and how your debts could pay down. What you type stays on this device.</p>
+    </div>
+    <div class="sharedby" id="sharedBy" hidden>Shared with you by <b id="sharedName"></b></div>
+    <div class="card">
+      <form class="wf" id="wForm" novalidate>
+        <div id="agentFields" class="wf" hidden>
+          <h3>Sign in</h3>
+          <div class="wgrid two">
+            <label class="fl" for="w-aname">Name<input type="text" id="w-aname" autocomplete="off" maxlength="40"></label>
+            <label class="fl" for="w-acode">Password<input type="text" id="w-acode" class="masked" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20"></label>
+          </div>
+        </div>
+        <h3 id="famHead">Your names</h3>
+        <div class="wgrid">
+          <label class="fl" for="w-f1">First name<input type="text" id="w-f1" autocomplete="off" maxlength="30"></label>
+          <label class="fl" for="w-f2">Spouse's first name <span>(optional)</span><input type="text" id="w-f2" autocomplete="off" maxlength="30"></label>
+          <label class="fl" for="w-last">Last name<input type="text" id="w-last" autocomplete="off" maxlength="30"></label>
+        </div>
+        <p class="status err" id="wErr" role="alert"></p>
+        <div><button class="btn" type="submit" id="wStart">Start my map</button></div>
+      </form>
+    </div>
+  </section>
+
   <div class="exnote" id="exnote" hidden><span>Example numbers are loaded. Start over to enter your own.</span><button class="btn ghost small" type="button" data-act="reset">Start over</button></div>
 
   <section data-step="0" id="s0">
@@ -222,7 +275,7 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
     <div class="card">
       <h3>Monthly income</h3>
       <p class="sub">Use averages for anything that changes month to month.</p>
-      <div class="colhead"><span></span><span>You</span><span>Spouse</span></div>
+      <div class="colhead"><span></span><span id="colYou">You</span><span id="colSp">Spouse</span></div>
       <div id="incRows"></div>
       <dl class="kv"><dt>Money in each month</dt><dd id="incTotal">$0</dd></dl>
     </div>
@@ -299,7 +352,7 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
         <button class="btn ghost small" type="button" data-act="reset" id="resetBtn">Start over</button>
       </div>
       <p class="status" id="copyStatus" role="status" aria-live="polite"></p>
-      <p class="hint">To go over your map together, paste the code in the notes when you book a time, or send it to me in a message.</p>
+      <p class="hint" id="codeHint">To go over your map together, paste the code in the notes when you book a time, or send it to me in a message.</p>
     </div>
     <div class="card">
       <h3>Open a plan code</h3>
@@ -308,17 +361,18 @@ textarea{width:100%;min-height:92px;border:1px solid var(--field);border-radius:
       <div class="actions"><button class="btn ghost small" type="button" id="loadCode">Open code</button></div>
       <p class="status" id="loadStatus" role="status" aria-live="polite"></p>
     </div>
-    <div class="cta">
+    <div class="cta" id="cta">
       <h3>Want to walk through it together?</h3>
-      <p>I offer a Financial Needs Analysis at no cost. It's a conversation about your numbers, with no obligation.</p>
-      <a class="btn" href="https://calendar.app.google/mF3QUDeCpZX1uRFo8" target="_blank" rel="noopener">Pick a time</a>
+      <p id="ctaText">I offer a Financial Needs Analysis at no cost. It's a conversation about your numbers, with no obligation.</p>
+      <a class="btn" id="ctaBtn" href="https://calendar.app.google/mF3QUDeCpZX1uRFo8" target="_blank" rel="noopener">Pick a time</a>
     </div>
     <div class="nav"><button class="btn ghost" type="button" data-go="-1">Back to debts</button></div>
   </section>
 </main>
 
 <footer class="wrap foot">
-  <p class="byline">Jason Melton, Licensed Financial Professional</p>
+  <p class="byline" id="byline">Jason Melton, Licensed Financial Professional</p>
+  <p class="fine"><button type="button" class="linkbtn" data-act="who" id="whoLink">Change names</button></p>
   <p class="fine">For illustration only. Results are calculated from the numbers you enter and assume your balances, rates and payments stay the same. They are not financial, tax or legal advice, a recommendation, or a prediction of what will happen. What you type is kept on your own device.</p>
 </footer>
 
@@ -667,7 +721,8 @@ var MODE_NAMES={listed:'In the order listed',rate:'Highest interest rate first',
 function pbox(label,val,cls){return '<div class="p-box'+(cls?' '+cls:'')+'"><span>'+esc(label)+'</span><b>'+val+'</b></div>';}
 function renderPrint(){
   var c=compute(S),h='',r,today=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
-  h+='<div class="p-head"><div><div class="p-title">The Family Money Map</div><div class="p-sub">Prepared '+esc(today)+'</div></div><div class="p-by">Jason Melton<br>Licensed Financial Professional</div></div>';
+  var B=brand(),fn=famNames();
+  h+='<div class="p-head"><div><div class="p-title">'+esc(famTitle())+'</div><div class="p-sub">'+(fn?'Prepared for '+esc(fn)+' · ':'Prepared ')+esc(today)+'</div></div><div class="p-by">'+esc(B.name)+(B.title?'<br>'+esc(B.title):'')+(B.code?'<br>Agent code '+esc(B.code):'')+'</div></div>';
   var short=c.left<-0.5;
   h+='<div class="p-sum">'+pbox('Money in each month',money(c.inc))+pbox('Spending now',money(c.cur))+pbox('Minimum debt payments',money(c.dmin))
     +pbox(short?'Short each month':'Left over each month',money(Math.abs(c.left)),short?'warn':'good')+'</div>';
@@ -678,7 +733,7 @@ function renderPrint(){
     var a=num(S.inc[r][0]),b=num(S.inc[r][1]);
     if(a||b)inc+='<tr><td>'+esc(INC_ROWS[r])+'</td><td>'+(a?money(a):'')+'</td><td>'+(b?money(b):'')+'</td></tr>';
   }
-  inc=inc?'<table><thead><tr><th>Income</th><th>You</th><th>Spouse</th></tr></thead><tbody>'+inc+'<tr class="tot"><td>Total</td><td colspan="2">'+money(c.inc)+'</td></tr></tbody></table>':'<p class="p-empty">No income entered.</p>';
+  inc=inc?'<table><thead><tr><th>Income</th><th>'+esc(P.f1||'You')+'</th><th>'+esc(P.f2||'Spouse')+'</th></tr></thead><tbody>'+inc+'<tr class="tot"><td>Total</td><td colspan="2">'+money(c.inc)+'</td></tr></tbody></table>':'<p class="p-empty">No income entered.</p>';
 
   var sp='',hasTry=false;
   EXP_GROUPS.forEach(function(g,gi){
@@ -729,18 +784,128 @@ function renderPrint(){
     h+='<div class="p-block"><h2>Payoff order</h2><table><thead><tr><th>Debt</th><th>Owed</th><th>Rate</th><th>Paid off around</th></tr></thead><tbody>'+ol+'</tbody></table></div>';
   }
 
-  var site=(location.protocol.indexOf('http')===0)?location.host+location.pathname:'';
+  var site=shareUrl().replace(/^https?:\/\//,'');
   h+='<div class="p-block"><h2>Your plan code</h2><div class="p-code">'+esc(encode(S))+'</div>'
     +'<p class="p-note">'+(site?'To open this map again, go to '+esc(site)+', choose Your map, and paste the code under Open a plan code.':'Paste this code under Open a plan code on the Family Money Map to open this map again.')+'</p></div>';
-  h+='<div class="p-foot"><b>Want to go over it together?</b> Book a time: calendar.app.google/mF3QUDeCpZX1uRFo8<br><br>'
-    +'<b>Jason Melton, Licensed Financial Professional.</b> For illustration only. Results are calculated from the numbers entered and assume balances, rates and payments stay the same. They are not financial, tax or legal advice, a recommendation, or a prediction of what will happen.</div>';
+  h+='<div class="p-foot"><b>Want to go over it together?</b> '+(B.book?'Book a time: '+esc(B.book.replace(/^https?:\/\//,'')):'Reach out to '+esc(B.name)+'.')+'<br><br>'
+    +'<b>'+esc(byline(B))+'.</b> For illustration only. Results are calculated from the numbers entered and assume balances, rates and payments stay the same. They are not financial, tax or legal advice, a recommendation, or a prediction of what will happen.</div>';
   $('printout').innerHTML=h;
 }
 window.addEventListener('beforeprint',renderPrint);
 
+/* ---------- who is using the map ---------- */
+var EDITION='personal'; /* 'personal' = branded to the owner, clients only. 'team' = any agent signs in with name + agent code. */
+var DEFAULT_AGENT={name:'Jason Melton',title:'Licensed Financial Professional',code:'',book:'https://calendar.app.google/mF3QUDeCpZX1uRFo8'};
+var PKEY='fmm.who.v1';
+var P={role:'',f1:'',f2:'',last:'',aname:'',acode:'',link:null};
+function clean(v,max){return String(v==null?'':v).replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max||40);}
+function cleanCode(v){return String(v==null?'':v).replace(/[^A-Za-z0-9-]/g,'').toUpperCase().slice(0,20);}
+function saveP(){try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}}
+function loadP(){
+  try{var o=JSON.parse(localStorage.getItem(PKEY)||'null');if(o&&typeof o==='object'){
+    P.role=o.role==='agent'||o.role==='client'?o.role:'';P.f1=clean(o.f1,30);P.f2=clean(o.f2,30);P.last=clean(o.last,30);
+    P.aname=clean(o.aname);P.acode=cleanCode(o.acode);
+    P.link=o.link&&o.link.name?{name:clean(o.link.name),code:cleanCode(o.link.code)}:null;
+  }}catch(e){}
+  if(EDITION==='personal'){P.role=P.role?'client':'';P.link=null;P.aname='';P.acode='';return false;}
+  var fromUrl=null;
+  try{var q=new URLSearchParams(location.search),n=clean(q.get('agent'));if(n)fromUrl={name:n,code:cleanCode(q.get('code'))};}catch(e){}
+  if(fromUrl){P.link=fromUrl;saveP();}
+  return !!fromUrl;
+}
+function brand(){
+  if(EDITION==='personal')return {name:DEFAULT_AGENT.name,code:DEFAULT_AGENT.code,title:DEFAULT_AGENT.title,book:DEFAULT_AGENT.book,me:true};
+  if(P.role==='agent'&&P.aname)return {name:P.aname,code:P.acode,title:'',book:'',mine:true};
+  if(P.link&&P.link.name)return {name:P.link.name,code:P.link.code,title:'',book:'',linked:true};
+  return {name:'',code:'',title:'',book:'',none:true};
+}
+function byline(B){if(!B.name)return '';return B.name+(B.title?', '+B.title:'')+(B.code?' \u00b7 Agent code '+B.code:'');}
+function famTitle(){return P.last?'The '+P.last+' Family Money Map':'The Family Money Map';}
+function famNames(){
+  var f=[P.f1,P.f2].filter(Boolean).join(' & ');
+  return (f+(P.last?' '+P.last:'')).trim();
+}
+function baseUrl(){return location.href.split('#')[0].split('?')[0];}
+function agentUrl(name,code){return baseUrl()+'?agent='+encodeURIComponent(name)+(code?'&code='+encodeURIComponent(code):'');}
+function shareUrl(){var B=brand();return (B.me||B.none)?baseUrl():agentUrl(B.name,B.code);}
+function applyBrand(){
+  var B=brand(),t=famTitle();
+  $('brandTitle').textContent=t;
+  try{document.title=t;}catch(e){}
+  $('brandBy').textContent=B.name;
+  $('colYou').textContent=P.f1||'You';
+  $('colSp').textContent=P.f2||'Spouse';
+  $('byline').textContent=byline(B);
+  $('whoLink').textContent=P.role?'Change names':'Set up your map';
+  var cta=$('cta');
+  $('byline').hidden=!B.name;
+  if(B.none){cta.hidden=true;}
+  else if(B.book){
+    cta.hidden=false;
+    $('ctaText').textContent='I offer a Financial Needs Analysis at no cost. It\u2019s a conversation about your numbers, with no obligation.';
+    $('ctaBtn').hidden=false;$('ctaBtn').href=B.book;
+    $('codeHint').textContent='To go over your map together, paste the code in the notes when you book a time, or send it to me in a message.';
+  }else if(B.mine){
+    cta.hidden=true;
+    $('codeHint').textContent='A client can send you their code or their printout. Paste a code below to open their map.';
+  }else{
+    cta.hidden=false;
+    $('ctaText').textContent='Send your printout or plan code to '+B.name+' and set up a time to go over it together.';
+    $('ctaBtn').hidden=true;
+    $('codeHint').textContent='To go over your map together, send this code or your printout to '+B.name+'.';
+  }
+  var ab=$('agentbar');
+  ab.hidden=!B.mine;
+  if(B.mine){
+    $('agentWho').textContent='Agent mode: '+B.name+(B.code?' \u00b7 Agent code '+B.code:'')+(famNames()?' \u00b7 Map for '+famNames():'');
+    $('clientLink').value=agentUrl(B.name,B.code);
+  }
+}
+function welcomeMode(){
+  if(EDITION==='personal')return 'client';
+  if(P.link&&P.link.name&&P.role!=='agent')return 'client';
+  return 'agent';
+}
+function setWho(role){
+  var ag=role==='agent';
+  $('agentFields').hidden=!ag;
+  $('famHead').textContent=ag?'Client\u2019s names':'Your names';
+  $('wStart').textContent=ag?'Start the map':'Start my map';
+  $('wErr').textContent='';
+}
+function showWelcome(){
+  for(var i=0;i<4;i++)$('s'+i).hidden=true;
+  $('sw').hidden=false;$('steps').hidden=true;$('whoLink').hidden=true;$('chips').hidden=true;$('exnote').hidden=true;$('agentbar').hidden=true;
+  var B=brand();
+  $('sharedBy').hidden=!(P.link&&P.link.name&&P.role!=='agent');
+  if(P.link)$('sharedName').textContent=P.link.name+(P.link.code?' (agent code '+P.link.code+')':'');
+  $('w-f1').value=P.f1;$('w-f2').value=P.f2;$('w-last').value=P.last;$('w-aname').value=P.aname;$('w-acode').value=P.acode;
+  setWho(welcomeMode());
+  try{window.scrollTo(0,0);}catch(e){}
+}
+function startFromWelcome(){
+  var ag=welcomeMode()==='agent',err=$('wErr');
+  var f1=clean($('w-f1').value,30),f2=clean($('w-f2').value,30),last=clean($('w-last').value,30);
+  var an=clean($('w-aname').value),ac=cleanCode($('w-acode').value);
+  if(ag){
+    if(!an||!ac){err.textContent='Enter your name and password to start.';($(an?'w-acode':'w-aname')).focus();return;}
+  }else{
+    if(!f1||!last){err.textContent='Add your first name and last name to start.';($(f1?'w-last':'w-f1')).focus();return;}
+  }
+  P.role=ag?'agent':'client';P.f1=f1;P.f2=f2;P.last=last;
+  if(ag){P.aname=an;P.acode=ac;}
+  saveP();applyBrand();$('sw').hidden=true;$('steps').hidden=false;$('exnote').hidden=!S.ex;go(0);
+}
+function copyLink(){
+  var inp=$('clientLink'),st=$('linkStatus'),t=inp.value;
+  var fb=function(){inp.hidden=false;inp.focus();inp.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}st.textContent=ok?'Link copied. Text or email it to your client.':'Link selected. Use your device\u2019s copy option.';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){st.textContent='Link copied. Text or email it to your client.';},fb);else fb();
+}
+
 /* ---------- navigation ---------- */
 function go(n){
   step=Math.max(0,Math.min(3,n));
+  $('sw').hidden=true;$('steps').hidden=false;$('whoLink').hidden=false;$('agentbar').hidden=!brand().mine;
   for(var i=0;i<4;i++)$('s'+i).hidden=i!==step;
   document.querySelectorAll('#steps button').forEach(function(b,i){
     b.className=i<step?'done':'';
@@ -805,6 +970,8 @@ root.addEventListener('click',function(e){
   if(b.hasAttribute('data-go')){go(step+parseInt(b.getAttribute('data-go'),10));return;}
   if(b.hasAttribute('data-go-to')){go(parseInt(b.getAttribute('data-go-to'),10));return;}
   var act=b.getAttribute('data-act');
+  if(act==='who'){showWelcome();return;}
+  if(b.id==='copyLink'){copyLink();return;}
   if(act==='example'){setExample();afterReplace();go(1);return;}
   if(act==='reset'){
     if(!resetArmed){
@@ -826,6 +993,8 @@ root.addEventListener('click',function(e){
     S=res.S;S.ex=false;afterReplace();st.textContent='';st.className='status';$('loadBox').value='';go(3);return;
   }
 });
+$('wForm').addEventListener('submit',function(e){e.preventDefault();startFromWelcome();});
+$('wForm').addEventListener('input',function(){$('wErr').textContent='';});
 function copyCode(){
   var ta=$('codeBox'),st=$('copyStatus'),t=ta.value;
   var fb=function(){
@@ -839,7 +1008,10 @@ function copyCode(){
 }
 
 /* ---------- start ---------- */
-build();restore();fill();$('exnote').hidden=!S.ex;go(0);
+build();restore();fill();
+var cameFromLink=loadP();applyBrand();
+if(!P.role||(cameFromLink&&P.role!=='client'))showWelcome();
+else{$('exnote').hidden=!S.ex;go(0);}
 })();
 </script>
 
